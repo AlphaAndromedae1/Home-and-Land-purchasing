@@ -46,6 +46,7 @@ struct ListingResultsView: View {
 
     private var visible: [ListingResult] {
         var items = (showOtherPages || request.target == .taxSales || request.target == .web) ? results : listings
+        items = items.filter { request.priceRange.contains($0.details.price) }
         if onlyWithPrice {
             items = items.filter { $0.details.price != nil }
         }

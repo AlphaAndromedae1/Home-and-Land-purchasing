@@ -199,6 +199,12 @@ struct NumberField: View {
                 value = parsed
             }
         }
+        .onChange(of: value) { newValue in
+            // Follow changes made elsewhere, such as a Clear button.
+            if MoneyParser.parse(text) != newValue {
+                text = MoneyParser.editingText(for: newValue)
+            }
+        }
     }
 }
 

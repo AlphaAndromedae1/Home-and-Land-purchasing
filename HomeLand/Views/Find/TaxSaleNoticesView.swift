@@ -67,6 +67,7 @@ final class TaxSaleNoticesModel: ObservableObject {
 /// Tax sales advertised in the Ontario Gazette, read straight from ontario.ca.
 struct TaxSaleNoticesView: View {
     @StateObject private var model = TaxSaleNoticesModel()
+    private let priceRange: PriceRange
     @State private var area: String
     @State private var hideClosed = true
     @State private var searchText = ""
@@ -74,7 +75,8 @@ struct TaxSaleNoticesView: View {
     private static let allArea = "all"
     private static let southernArea = "southern"
 
-    init(region: Region? = nil) {
+    init(region: Region? = nil, priceRange: PriceRange = PriceRange()) {
+        self.priceRange = priceRange
         let initial: String
         switch region {
         case .none: initial = Self.southernArea
@@ -90,6 +92,7 @@ struct TaxSaleNoticesView: View {
         return model.notices
             .filter { !hideClosed || !$0.isClosed(now: now) }
             .filter { isInArea($0) }
+            .filter { notice in !priceRange.isActive || notice.parcels.contains { priceRange.contains($0.minimumTender) } }
             .filter { notice in
                 query.isEmpty
                     || notice.heading.localizedCaseInsensitiveContains(query)
@@ -136,9 +139,9 @@ struct TaxSaleNoticesView: View {
             Section {
                 ForEach(visible) { notice in
                     NavigationLink {
-                        TaxSaleNoticeDetailView(notice: notice)
+                        TaxSaleNoticeDetailView(notice: notice, priceRange: priceRange)
                     } label: {
-                        TaxSaleNoticeRow(notice: notice)
+                        TaxSaleNoticeRow(notice: notice, priceRange: priceRange)
                     }
                 }
                 if model.isLoading {
@@ -179,6 +182,7 @@ struct TaxSaleNoticesView: View {
 
 struct TaxSaleNoticeRow: View {
     let notice: GazetteNotice
+    var priceRange: PriceRange = PriceRange()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -204,9 +208,10 @@ struct TaxSaleNoticeRow: View {
     }
 
     private var summary: String {
-        let count = notice.parcels.count
+        let parcels = priceRange.isActive ? notice.parcels.filter { priceRange.contains($0.minimumTender) } : notice.parcels
+        let count = parcels.count
         var parts = [count == 0 ? "See notice" : "\(count) \(count == 1 ? "property" : "properties")"]
-        if let lowest = notice.lowestMinimum {
+        if let lowest = parcels.compactMap(\.minimumTender).min() {
             parts.append(count == 1 ? "minimum \(Fmt.money(lowest))" : "minimums from \(Fmt.money(lowest))")
         }
         return parts.joined(separator: " · ")
@@ -215,6 +220,12 @@ struct TaxSaleNoticeRow: View {
 
 struct TaxSaleNoticeDetailView: View {
     let notice: GazetteNotice
+    var priceRange: PriceRange = PriceRange()
+
+    /// The properties to show: all of them, or only those in the price range.
+    private var shownParcels: [TaxSaleParcel] {
+        priceRange.isActive ? notice.parcels.filter { priceRange.contains($0.minimumTender) } : notice.parcels
+    }
 
     @EnvironmentObject private var store: PropertyStore
     @Environment(\.openURL) private var openURL
@@ -248,7 +259,7 @@ struct TaxSaleNoticeDetailView: View {
                     Text("The app couldn't pick out the individual properties. They're listed in the notice below.")
                         .foregroundStyle(.secondary)
                 }
-                ForEach(Array(notice.parcels.enumerated()), id: \.element.id) { index, parcel in
+                ForEach(Array(shownParcels.enumerated()), id: \.element.id) { index, parcel in
                     ParcelRow(
                         parcel: parcel,
                         number: index + 1,
@@ -257,7 +268,7 @@ struct TaxSaleNoticeDetailView: View {
                     )
                 }
             } header: {
-                Text("Properties")
+                Text(priceRange.isActive ? "Properties in \(priceRange.summary) (\(shownParcels.count) of \(notice.parcels.count))" : "Properties")
             } footer: {
                 Text("Saving adds the property to your watchlist with the minimum tender as the price, the closing date as the deadline (so reminders work) and the municipal contact.")
             }

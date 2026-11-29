@@ -6,7 +6,7 @@ An iPhone app for finding homes and land for sale in **Southern Ontario**, inclu
 
 | Tab | What it does |
 | --- | --- |
-| **Find** | A search builder: pick a region and keywords (“power of sale”, “estate sale”, “vacant land”…) and search Realtor.ca, Kijiji, Zolo or the whole web. Also has tax sale notice searches and about 50 sources: MLS sites, tax sales, receivers, government surplus, commercial brokerages, farm auctions, due-diligence tools and lenders. |
+| **Find** | A search builder: pick a region, keywords and an optional price range (“power of sale”, “estate sale”, “vacant land”…) and search Realtor.ca, Kijiji, Zolo or the whole web. Also has tax sale notice searches and about 50 sources: MLS sites, tax sales, receivers, government surplus, commercial brokerages, farm auctions, due-diligence tools and lenders. |
 | **Watchlist** | Save properties you find. Track the asking price, your maximum, the offer or tender deadline and the status. Each property gets a due-diligence checklist that changes with the sale type (power of sale, tax sale, receivership…) and kind of property (house, condo, land…), plus a land transfer tax estimate. Paste a Realtor.ca link and the address fills in. You can export and import backups. |
 | **Deal rating** | Every property can get a score out of 100, with 1–5 stars, for how good the price is for what you get. See below. |
 | **Max offer** | Works backwards from the estimated value to the most you should pay. It accounts for renovation, land transfer tax, closing costs, mortgage interest, taxes, insurance, utilities, any selling costs, and your profit or equity target. |

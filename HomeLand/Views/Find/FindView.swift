@@ -30,6 +30,7 @@ struct FindView: View {
         NavigationStack {
             List {
                 builderSection
+                priceSection
                 listingSearchSection
                 taxSaleSection
                 ForEach(SourceCategory.allCases) { category in
@@ -95,10 +96,51 @@ struct FindView: View {
         .padding(.vertical, 4)
     }
 
+    @AppStorage("find.minPrice") private var minPriceValue: Double = 0
+    @AppStorage("find.maxPrice") private var maxPriceValue: Double = 0
+
+    private var priceRange: PriceRange {
+        PriceRange(
+            minimum: minPriceValue > 0 ? minPriceValue : nil,
+            maximum: maxPriceValue > 0 ? maxPriceValue : nil
+        )
+    }
+
+    private var minPriceBinding: Binding<Double?> {
+        Binding(
+            get: { minPriceValue > 0 ? minPriceValue : nil },
+            set: { minPriceValue = $0 ?? 0 }
+        )
+    }
+
+    private var maxPriceBinding: Binding<Double?> {
+        Binding(
+            get: { maxPriceValue > 0 ? maxPriceValue : nil },
+            set: { maxPriceValue = $0 ?? 0 }
+        )
+    }
+
+    private var priceSection: some View {
+        Section {
+            NumberField(title: "Minimum price", value: minPriceBinding, placeholder: "Any")
+            NumberField(title: "Maximum price", value: maxPriceBinding, placeholder: "Any")
+            if priceRange.isActive {
+                Button("Clear price range", role: .destructive) {
+                    minPriceValue = 0
+                    maxPriceValue = 0
+                }
+            }
+        } header: {
+            Text("Price range")
+        } footer: {
+            Text("Applies to tax sales from the Ontario Gazette and to listings shown in the app. Google searches can't filter by price, so they're unchanged.")
+        }
+    }
+
     private static let listingTargets: [ListingSearchTarget] = [.allSites, .realtor, .houseSigma, .zolo, .kijiji]
 
     private func request(for target: ListingSearchTarget) -> ListingSearchRequest {
-        ListingSearchRequest(target: target, terms: selectedTerms, region: region, pastMonth: pastMonth)
+        ListingSearchRequest(target: target, terms: selectedTerms, region: region, pastMonth: pastMonth, priceRange: priceRange)
     }
 
     private var listingSearchSection: some View {
@@ -149,7 +191,7 @@ struct FindView: View {
     private var taxSaleSection: some View {
         Section {
             NavigationLink {
-                TaxSaleNoticesView(region: region)
+                TaxSaleNoticesView(region: region, priceRange: priceRange)
             } label: {
                 SearchRowLabel(
                     title: "Tax sales from the Ontario Gazette",

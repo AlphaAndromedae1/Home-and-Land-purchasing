@@ -307,6 +307,8 @@ struct ListingSearchRequest: Hashable, Identifiable {
     var terms: [String]
     var region: Region
     var pastMonth: Bool
+    /// Applied to the results in the app. Google searches can't filter by price.
+    var priceRange: PriceRange = PriceRange()
 
     var id: String { "\(query)|\(freshness ?? "")" }
 
