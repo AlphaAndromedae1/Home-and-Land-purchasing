@@ -2,6 +2,11 @@ import SwiftUI
 
 struct ToolsView: View {
     @EnvironmentObject private var searchKeys: SearchKeyStore
+    @ObservedObject private var diagnostics = DiagnosticsLog.shared
+
+    private var recentErrors: Int {
+        diagnostics.errorCount(since: Date().addingTimeInterval(-7 * 24 * 3_600))
+    }
     @AppStorage(SettingsKeys.openLinksInSafari) private var openLinksInSafari = false
     @AppStorage(SettingsKeys.remindersEnabled) private var remindersEnabled = true
 
@@ -36,6 +41,22 @@ struct ToolsView: View {
                     } label: {
                         Label("Search keywords", systemImage: "textformat.abc")
                     }
+                }
+                Section {
+                    NavigationLink {
+                        DiagnosticsView()
+                    } label: {
+                        HStack {
+                            Label("Diagnostics", systemImage: "stethoscope")
+                            Spacer()
+                            if recentErrors > 0 {
+                                Text("\(recentErrors) recent errors")
+                                    .foregroundStyle(.red)
+                            }
+                        }
+                    }
+                } footer: {
+                    Text("Links that won't open, pages that fail to load, and storage use. Storage is cleaned up automatically.")
                 }
                 Section {
                     if BraveSearch.isEnabled {

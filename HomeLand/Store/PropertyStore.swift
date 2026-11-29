@@ -194,6 +194,7 @@ final class PropertyStore: ObservableObject {
         } catch {
             preserveUnreadableFile()
             properties = []
+            Diagnostics.log(.error, .store, "Your watchlist couldn't be read, so a new list was started", detail: error.localizedDescription)
             lastError = "Your saved watchlist couldn't be read. A copy was kept in the app's files and a new list was started."
         }
     }
@@ -203,6 +204,7 @@ final class PropertyStore: ObservableObject {
             let data = try Self.encoder.encode(properties)
             try data.write(to: fileURL, options: .atomic)
         } catch {
+            Diagnostics.log(.error, .store, "Couldn't save your watchlist", detail: error.localizedDescription)
             lastError = "Couldn't save your watchlist: \(error.localizedDescription)"
         }
     }

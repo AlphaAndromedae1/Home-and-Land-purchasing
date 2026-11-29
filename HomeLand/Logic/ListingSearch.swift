@@ -570,7 +570,13 @@ actor ListingSearchEngine {
         }
         let result = try await BraveSearchClient(apiKey: apiKey)
             .search(query: request.query, freshness: request.freshness, page: page)
-        cache[key] = CachedPage(date: Date(), page: result)
+        let now = Date()
+        // Drop expired pages and keep the newest 50, so the cache can't grow without limit.
+        cache = cache.filter { now.timeIntervalSince($0.value.date) < lifetime }
+        if cache.count >= 50, let oldest = cache.min(by: { $0.value.date < $1.value.date })?.key {
+            cache.removeValue(forKey: oldest)
+        }
+        cache[key] = CachedPage(date: now, page: result)
         ListingSearchUsage.record()
         return result
     }

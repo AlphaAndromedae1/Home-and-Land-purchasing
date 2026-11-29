@@ -534,12 +534,14 @@ enum GazetteError: LocalizedError {
     case noIssues
     case badResponse(Int)
     case network
+    case unreachable
 
     var errorDescription: String? {
         switch self {
         case .noIssues: return "Couldn't find any Gazette issues on ontario.ca. The page layout may have changed."
         case let .badResponse(code): return "ontario.ca returned an error (code \(code)). Try again later."
         case .network: return "Couldn't reach ontario.ca. Check your internet connection."
+        case .unreachable: return "Couldn't read the Gazette pages on ontario.ca. Check your connection and try again."
         }
     }
 }
@@ -558,25 +560,59 @@ struct GazetteClient {
         do {
             reply = try await session.data(for: request)
         } catch {
+            Diagnostics.log(.error, .gazette, "Couldn't reach ontario.ca", url: url, detail: error.localizedDescription)
             throw GazetteError.network
         }
         let (data, response) = reply
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else { throw GazetteError.badResponse(status) }
+        guard status == 200 else {
+            Diagnostics.log(.error, .gazette, "ontario.ca returned HTTP \(status)", url: url)
+            throw GazetteError.badResponse(status)
+        }
         return String(decoding: data, as: UTF8.self)
     }
 
     /// Tax sale notices from the newest `issueCount` issues, one request at a time.
+    /// Throws when every page failed, so a dead connection isn't mistaken for "no sales".
     func recentNotices(issueCount: Int) async throws -> [GazetteNotice] {
-        let issues = GazetteParser.issues(fromIndexHTML: try await html(at: Self.indexURL)).prefix(issueCount)
-        guard !issues.isEmpty else { throw GazetteError.noIssues }
+        let indexHTML = try await html(at: Self.indexURL)
+        let issues = GazetteParser.issues(fromIndexHTML: indexHTML).prefix(issueCount)
+        guard !issues.isEmpty else {
+            Diagnostics.log(.error, .gazette, "No issues were found on the Gazette index. The page layout may have changed.", url: Self.indexURL)
+            throw GazetteError.noIssues
+        }
         var notices: [GazetteNotice] = []
+        var attempts = 0
+        var failures = 0
         for issue in issues {
-            guard let issueHTML = try? await html(at: issue.url) else { continue }
-            for section in GazetteParser.taxSaleSectionURLs(fromIssueHTML: issueHTML) {
-                guard let sectionHTML = try? await html(at: section) else { continue }
-                notices += GazetteParser.notices(fromSectionHTML: sectionHTML, sectionURL: section, issue: issue)
+            attempts += 1
+            let issueHTML: String
+            do {
+                issueHTML = try await html(at: issue.url)
+            } catch {
+                failures += 1
+                continue
             }
+            for section in GazetteParser.taxSaleSectionURLs(fromIssueHTML: issueHTML) {
+                attempts += 1
+                do {
+                    let sectionHTML = try await html(at: section)
+                    let found = GazetteParser.notices(fromSectionHTML: sectionHTML, sectionURL: section, issue: issue)
+                    if found.isEmpty {
+                        Diagnostics.log(.warning, .gazette, "No tax sale notices could be read from a section. The page layout may have changed.", url: section)
+                    }
+                    notices += found
+                } catch {
+                    failures += 1
+                }
+            }
+        }
+        if attempts > 0, failures == attempts {
+            Diagnostics.log(.error, .gazette, "None of the \(attempts) Gazette pages could be read")
+            throw GazetteError.unreachable
+        }
+        if failures > 0 {
+            Diagnostics.log(.warning, .gazette, "Read \(attempts - failures) of \(attempts) Gazette pages. Some notices may be missing.")
         }
         return GazetteParser.deduplicated(notices)
     }

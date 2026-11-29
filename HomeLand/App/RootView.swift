@@ -17,6 +17,7 @@ struct RootView: View {
     }
 
     @EnvironmentObject private var store: PropertyStore
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage(SettingsKeys.openLinksInSafari) private var openLinksInSafari = false
     @AppStorage(SettingsKeys.remindersEnabled) private var remindersEnabled = true
     @State private var selectedTab: AppTab = .find
@@ -53,13 +54,28 @@ struct RootView: View {
         .onChange(of: remindersEnabled) { enabled in
             ReminderScheduler.shared.sync(store.properties, enabled: enabled)
         }
+        // Clears old caches and temporary files about once a day.
+        .task {
+            await CacheMaintenance.runIfDue()
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active {
+                Task { await CacheMaintenance.runIfDue() }
+            }
+        }
     }
 
     private func handle(_ url: URL) -> OpenURLAction.Result {
-        guard !openLinksInSafari, SafariView.canOpen(url) else {
-            return .systemAction
+        if !openLinksInSafari, SafariView.canOpen(url) {
+            browserPage = IdentifiedURL(url: url)
+            return .handled
         }
-        browserPage = IdentifiedURL(url: url)
+        // Phone, email and app links, or web links set to open in Safari.
+        UIApplication.shared.open(url) { opened in
+            if !opened {
+                Diagnostics.log(.error, .links, "iOS couldn't open this link", url: url)
+            }
+        }
         return .handled
     }
 }

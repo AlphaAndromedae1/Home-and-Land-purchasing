@@ -44,6 +44,14 @@ Google only shows pages it has indexed, so check Realtor.ca directly for the new
 
 The code also has a Brave Search option that shows listing cards in the app. It's switched off with `BraveSearch.isEnabled` in `HomeLand/Logic/ListingSearch.swift`. Setting it to `true` brings back the key setup in Tools → Listing search, which needs a free Brave Search API key from [api-dashboard.search.brave.com](https://api-dashboard.search.brave.com/).
 
+### Diagnostics and storage
+
+**Tools → Diagnostics** keeps a log of problems the app runs into: links that won't open, pages that fail to load (including HTTP 403 and 404 errors), Gazette reads that fail, and save, reminder and calendar problems. Repeats of the same problem are merged into one entry with a count. The log keeps 30 days and up to 500 entries. **Share log** sends it as a text file, and **Clear log** empties it.
+
+**Check source links** tests every link on the Find tab's sources list. It lists the broken and unreachable ones. Some sites block automated checks even when they work in the browser, so those show as a hint, not a verdict.
+
+**Storage** shows what the app keeps on the phone. Caches are cleaned automatically about once a day, or sooner when they grow past about 200 MB. The Gazette notices are removed after 7 days, exports and document copies after a day, and the browser cache is cleared daily. Sign-ins are kept. Your watchlist, photos and documents are never removed automatically. **Clean up now** runs the clean-up straight away.
+
 ## Get the app (.ipa)
 
 Every push to `main` runs the **Build iOS app** workflow on a GitHub Mac runner. It runs the unit tests and builds an unsigned `HomeLand.ipa`.

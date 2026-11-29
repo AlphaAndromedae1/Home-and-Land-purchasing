@@ -72,7 +72,10 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         let fallback = ClippedPage(url: url, title: webView.title ?? "")
         // The script always returns a string, so the result is never nil.
         let value = try? await webView.evaluateJavaScript(PageClipper.script)
-        guard let json = value as? String, let data = json.data(using: .utf8) else { return fallback }
+        guard let json = value as? String, let data = json.data(using: .utf8) else {
+            Diagnostics.log(.warning, .save, "Couldn't read the page, so only its address was saved", url: url)
+            return fallback
+        }
         return PageClipper.page(fromJSON: data, fallbackURL: url)
     }
 
@@ -89,14 +92,58 @@ final class BrowserModel: NSObject, ObservableObject, WKNavigationDelegate, WKUI
         return nil
     }
 
-    // Phone, email and app links can't load in a web view, so hand them to iOS.
+    // Pages that fail to load, and HTTP errors such as 403 or 404, are logged for Tools → Diagnostics.
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        logLoadFailure(error)
+    }
+
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        logLoadFailure(error)
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationAction: WKNavigationAction,
+        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+    ) {
+        guard let url = navigationAction.request.url, let scheme = url.scheme?.lowercased() else {
+            decisionHandler(.allow)
+            return
+        }
+        // Phone, email and app links can't load in a web view, so hand them to iOS.
+        if ["http", "https", "about", "blob", "data", "file"].contains(scheme) {
+            decisionHandler(.allow)
+            return
+        }
+        decisionHandler(.cancel)
+        UIApplication.shared.open(url) { opened in
+            if !opened {
+                Diagnostics.log(.error, .links, "iOS couldn't open this link", url: url)
+            }
+        }
+    }
+
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationResponse: WKNavigationResponse,
+        decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
+    ) {
+        if navigationResponse.isForMainFrame,
+           let response = navigationResponse.response as? HTTPURLResponse,
+           response.statusCode >= 400 {
+            let hint = [401, 403, 429].contains(response.statusCode) ? "The site may block the in-app browser. Try Open in Safari." : nil
+            Diagnostics.log(.warning, .browser, "The page returned HTTP \(response.statusCode)", url: response.url, detail: hint)
+        }
+        decisionHandler(.allow)
+    }
+
+    private func logLoadFailure(_ error: Error) {
         let nsError = error as NSError
-        guard let url = nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL,
-              let scheme = url.scheme?.lowercased(),
-              scheme != "http", scheme != "https"
-        else { return }
-        UIApplication.shared.open(url)
+        // Cancelled loads and interrupted frames happen during normal tapping, not real failures.
+        if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled { return }
+        if nsError.domain == "WebKitErrorDomain" && nsError.code == 102 { return }
+        let failed = nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL
+        Diagnostics.log(.error, .browser, "A page didn't load: \(nsError.localizedDescription)", url: failed, detail: "\(nsError.domain) \(nsError.code)")
     }
 }
 
@@ -217,10 +264,12 @@ struct InAppBrowser: View {
         isSaving = true
         defer { isSaving = false }
         guard let page = await model.clipPage() else {
+            Diagnostics.log(.warning, .save, "Save was tapped before the page finished loading", url: model.currentURL)
             message = "Wait for the page to finish loading, then tap Save again."
             return
         }
         if let problem = SaveGuard.problem(for: page.url) {
+            Diagnostics.log(.info, .save, problem, url: page.url)
             message = problem
             return
         }

@@ -381,6 +381,7 @@ struct PropertyDetailView: View {
             }
             photoItems = []
             if failed > 0 {
+                Diagnostics.log(.error, .attachments, "Some photos couldn't be added", detail: "\(failed) failed")
                 message = failed == 1 ? "One photo couldn't be added." : "\(failed) photos couldn't be added."
             }
         }
@@ -388,12 +389,14 @@ struct PropertyDetailView: View {
 
     private func savePhoto(_ image: UIImage) {
         guard let jpeg = ImageProcessing.jpegData(from: image) else {
+            Diagnostics.log(.error, .attachments, "A photo couldn't be saved")
             message = "That photo couldn't be saved."
             return
         }
         do {
             try store.addAttachment(data: jpeg, name: photoName(), fileExtension: "jpg", kind: .photo, to: propertyID)
         } catch {
+            Diagnostics.log(.error, .attachments, "A photo couldn't be saved", detail: error.localizedDescription)
             message = "That photo couldn't be saved. \(error.localizedDescription)"
         }
     }
@@ -408,6 +411,7 @@ struct PropertyDetailView: View {
             }
         }
         if !failed.isEmpty {
+            Diagnostics.log(.error, .attachments, "A document couldn't be added", detail: failed.joined(separator: ", "))
             message = "Couldn't add: \(failed.joined(separator: ", "))"
         }
     }
@@ -433,6 +437,7 @@ struct PropertyDetailView: View {
                         event: CalendarEvents.event(for: property, deadline: deadline, in: eventStore)
                     )
                 } else {
+                    Diagnostics.log(.warning, .calendar, "Calendar access is off, so the deadline wasn't added")
                     message = "To add deadlines, allow Home & Land in Settings → Privacy & Security → Calendars."
                 }
             }

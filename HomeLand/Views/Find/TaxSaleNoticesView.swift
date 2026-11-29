@@ -20,7 +20,7 @@ final class TaxSaleNoticesModel: ObservableObject {
 
     init(cacheURL: URL? = nil) {
         self.cacheURL = cacheURL ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("gazette-tax-sales.json")
+            .appendingPathComponent(CacheMaintenance.gazetteCacheName)
         loadCache()
     }
 

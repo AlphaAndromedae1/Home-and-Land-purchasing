@@ -86,6 +86,7 @@ final class ReminderScheduler {
             case .authorized, .provisional, .ephemeral:
                 break
             default:
+                Diagnostics.log(.warning, .reminders, "Notifications are off, so deadline reminders won't appear. Turn them on in iOS Settings for Home & Land.")
                 return
             }
 
@@ -97,7 +98,11 @@ final class ReminderScheduler {
                 content.sound = .default
                 let components = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: reminder.date)
                 let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
-                try? await center.add(UNNotificationRequest(identifier: reminder.id, content: content, trigger: trigger))
+                do {
+                    try await center.add(UNNotificationRequest(identifier: reminder.id, content: content, trigger: trigger))
+                } catch {
+                    Diagnostics.log(.warning, .reminders, "Couldn't schedule a deadline reminder", detail: error.localizedDescription)
+                }
             }
         }
     }
