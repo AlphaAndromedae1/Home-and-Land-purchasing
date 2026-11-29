@@ -48,7 +48,7 @@ The code also has a Brave Search option that shows listing cards in the app. It'
 
 **Tools → Diagnostics** keeps a log of problems the app runs into: links that won't open, pages that fail to load (including HTTP 403 and 404 errors), Gazette reads that fail, and save, reminder and calendar problems. Repeats of the same problem are merged into one entry with a count. The log keeps 30 days and up to 500 entries. **Share log** sends it as a text file, and **Clear log** empties it.
 
-**Check source links** tests every link on the Find tab's sources list. It lists the broken and unreachable ones. Some sites block automated checks even when they work in the browser, so those show as a hint, not a verdict.
+**Check source links** tests every link on the Find tab's sources list. It lists the broken and unreachable ones. It checks one link at a time, and retries a link that answers "too many requests" once after a short wait. Some sites block automated checks even when they work in the browser, so those show as a hint, not a verdict.
 
 **Storage** shows what the app keeps on the phone. Caches are cleaned automatically about once a day, or sooner when they grow past about 200 MB. The Gazette notices are removed after 7 days, exports and document copies after a day, and the browser cache is cleared daily. Sign-ins are kept. Your watchlist, photos and documents are never removed automatically. **Clean up now** runs the clean-up straight away.
 

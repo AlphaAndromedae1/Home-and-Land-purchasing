@@ -131,6 +131,12 @@ final class LinkCheckerTests: XCTestCase {
         XCTAssertEqual(LinkStatus.broken(404).level, .error)
     }
 
+    func testOnlyRateLimitedLinksAreRetried() {
+        XCTAssertTrue(LinkChecker.shouldRetry(.blocked(429)))
+        XCTAssertFalse(LinkChecker.shouldRetry(.blocked(403)))
+        XCTAssertFalse(LinkChecker.shouldRetry(.ok(200)))
+    }
+
     func testSkipsGoogleSearchPages() {
         let sources = Sources.all
         let checked = LinkChecker.linksToCheck(sources)

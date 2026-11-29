@@ -44,7 +44,10 @@ struct SourceCheck: Identifiable, Equatable {
 
 enum LinkChecker {
     static let timeout: TimeInterval = 15
-    static let concurrency = 4
+    /// Links are checked one at a time, with a pause between them, so the checks don't look like a burst.
+    static let pauseBetweenLinks: UInt64 = 1_000_000_000
+    /// How long to wait before retrying a link that answered "too many requests".
+    static let retryDelay: UInt64 = 5_000_000_000
     static let userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
 
     static func classify(statusCode: Int?, errorDescription: String?) -> LinkStatus {
@@ -68,7 +71,20 @@ enum LinkChecker {
         }
     }
 
+    /// Whether a status is worth one more try after a pause.
+    static func shouldRetry(_ status: LinkStatus) -> Bool {
+        if case .blocked(429) = status { return true }
+        return false
+    }
+
     static func check(_ url: URL, session: URLSession = .shared) async -> LinkStatus {
+        let first = await attempt(url, session: session)
+        guard shouldRetry(first) else { return first }
+        try? await Task.sleep(nanoseconds: retryDelay)
+        return await attempt(url, session: session)
+    }
+
+    private static func attempt(_ url: URL, session: URLSession) async -> LinkStatus {
         var request = URLRequest(url: url)
         request.timeoutInterval = timeout
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
@@ -104,25 +120,11 @@ final class LinkCheckModel: ObservableObject {
         results = []
 
         var collected: [SourceCheck] = []
-        var start = 0
-        while start < list.count {
-            let end = min(start + LinkChecker.concurrency, list.count)
-            let batch = Array(list[start..<end])
-            start = end
-            let checks = await withTaskGroup(of: SourceCheck.self) { group -> [SourceCheck] in
-                for source in batch {
-                    group.addTask {
-                        SourceCheck(source: source, status: await LinkChecker.check(source.url))
-                    }
-                }
-                var found: [SourceCheck] = []
-                for await item in group {
-                    found.append(item)
-                }
-                return found
-            }
-            collected += checks
+        for source in list {
+            let status = await LinkChecker.check(source.url)
+            collected.append(SourceCheck(source: source, status: status))
             checked = collected.count
+            try? await Task.sleep(nanoseconds: LinkChecker.pauseBetweenLinks)
         }
 
         results = collected.sorted { lhs, rhs in
