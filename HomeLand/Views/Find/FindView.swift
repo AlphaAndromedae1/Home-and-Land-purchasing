@@ -103,7 +103,7 @@ struct FindView: View {
 
     private var listingSearchSection: some View {
         Section {
-            if !searchKeys.hasKey {
+            if BraveSearch.isEnabled, !searchKeys.hasKey {
                 NavigationLink {
                     SearchKeySetupView()
                 } label: {
@@ -140,7 +140,7 @@ struct FindView: View {
             } else if searchKeys.hasKey {
                 Text("Listings show right here, with prices, photos and a Save button. Each page of results uses one search from your Brave credit.")
             } else {
-                Text("Without a Brave key these open Google in the browser. Google only shows pages it has indexed, so check Realtor.ca directly for the newest listings.")
+                Text("These open Google in the app's browser. Tap a listing, then tap Save to add it to your watchlist. Google only shows pages it has indexed, so check Realtor.ca directly for the newest listings.")
             }
         }
         .disabled(selectedTerms.isEmpty)

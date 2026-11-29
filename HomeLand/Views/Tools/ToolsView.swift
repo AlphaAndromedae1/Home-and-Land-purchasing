@@ -38,14 +38,16 @@ struct ToolsView: View {
                     }
                 }
                 Section {
-                    NavigationLink {
-                        SearchKeySetupView()
-                    } label: {
-                        HStack {
-                            Label("Listing search", systemImage: "magnifyingglass")
-                            Spacer()
-                            Text(searchKeys.hasKey ? "On" : "Set up")
-                                .foregroundStyle(.secondary)
+                    if BraveSearch.isEnabled {
+                        NavigationLink {
+                            SearchKeySetupView()
+                        } label: {
+                            HStack {
+                                Label("Listing search", systemImage: "magnifyingglass")
+                                Spacer()
+                                Text(searchKeys.hasKey ? "On" : "Set up")
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
                     Toggle("Deadline reminders", isOn: $remindersEnabled)
@@ -53,11 +55,11 @@ struct ToolsView: View {
                 } header: {
                     Text("Settings")
                 } footer: {
-                    Text("Reminders arrive at 9 a.m. 7, 3 and 1 days before an offer or tender deadline, and 2 hours before. When the Safari setting is off, web pages open inside the app.")
+                    Text("Reminders arrive at 9 a.m. 7, 3 and 1 days before an offer or tender deadline, and 2 hours before. Web pages open inside the app unless the Safari setting is on. Saving a listing only works for pages open inside the app.")
                 }
                 Section {
                     InfoRow(label: "Version", value: Bundle.main.appVersion)
-                    Text("Listings come from public websites through Brave Search, or Google when no key is set. Tap a listing to see full details on its site.")
+                    Text("Listing searches open Google in the app's browser. Tap a listing, then tap Save to add it to your watchlist. The app doesn't copy or store listing data.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     Text("If you installed with a free Apple ID, the app needs to be refreshed every 7 days. Export a backup from the Watchlist menu now and then.")

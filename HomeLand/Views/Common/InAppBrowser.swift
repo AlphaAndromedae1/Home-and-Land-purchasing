@@ -220,6 +220,10 @@ struct InAppBrowser: View {
             message = "Wait for the page to finish loading, then tap Save again."
             return
         }
+        if let problem = SaveGuard.problem(for: page.url) {
+            message = problem
+            return
+        }
         if let existing = store.properties.first(where: { $0.listingURL == page.url.absoluteString }) {
             draft = existing
         } else {

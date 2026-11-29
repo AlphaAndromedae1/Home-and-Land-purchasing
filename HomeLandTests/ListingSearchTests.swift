@@ -182,6 +182,22 @@ final class ListingSearchRequestTests: XCTestCase {
         XCTAssertEqual(request.suggestedSaleType, .taxSale)
         XCTAssertEqual(request.googleFallbackURL.host, "www.google.com")
     }
+
+    func testGoogleFallbackLimitsListingSitesToListingPages() {
+        let request = ListingSearchRequest(target: .realtor, terms: ["power of sale"], region: .gta, pastMonth: true)
+        let items = URLComponents(url: request.googleFallbackURL, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let query = items.first { $0.name == "q" }?.value ?? ""
+        XCTAssertTrue(query.hasPrefix("site:realtor.ca/real-estate \"power of sale\""), query)
+        XCTAssertFalse(query.contains("site:realtor.ca "), query)
+        XCTAssertTrue(items.contains { $0.name == "tbs" && $0.value == "qdr:m" })
+    }
+
+    func testGoogleFallbackForAllSites() {
+        let request = ListingSearchRequest(target: .allSites, terms: ["vacant land"], region: .anywhere, pastMonth: false)
+        let items = URLComponents(url: request.googleFallbackURL, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let query = items.first { $0.name == "q" }?.value ?? ""
+        XCTAssertEqual(query, "(site:realtor.ca/real-estate OR site:housesigma.com OR site:zolo.ca OR site:kijiji.ca) \"vacant land\"")
+    }
 }
 
 final class SearchKeyStoreTests: XCTestCase {
@@ -206,6 +222,13 @@ final class SearchKeyStoreTests: XCTestCase {
         keys.remove()
         XCTAssertNil(keys.apiKey)
         XCTAssertNil(storage.value)
+    }
+
+    func testKeyIsIgnoredWhileListingSearchIsOff() {
+        let keys = SearchKeyStore(storage: MemoryStorage())
+        keys.save("abc123")
+        XCTAssertEqual(keys.hasKey, BraveSearch.isEnabled)
+        XCTAssertFalse(BraveSearch.isEnabled, "Listing search ships switched off")
     }
 
     func testUsageIsCountedPerMonth() throws {

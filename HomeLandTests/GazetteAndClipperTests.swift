@@ -265,6 +265,13 @@ final class PageClipperTests: XCTestCase {
         XCTAssertEqual(property.analysis.size, 10)
     }
 
+    func testSaveIsRefusedOnGooglePages() {
+        XCTAssertNotNil(SaveGuard.problem(for: URL(string: "https://www.google.com/search?q=power+of+sale")!))
+        XCTAssertNotNil(SaveGuard.problem(for: URL(string: "https://www.google.ca/sorry/index")!))
+        XCTAssertNil(SaveGuard.problem(for: URL(string: "https://www.realtor.ca/real-estate/1/main-st")!))
+        XCTAssertNil(SaveGuard.problem(for: URL(string: "https://www.googlebooks-example.ca/listing")!))
+    }
+
     func testUnreadablePageStillSaves() {
         let page = PageClipper.page(fromJSON: Data("nope".utf8), fallbackURL: fallback)
         XCTAssertEqual(page.url, fallback)

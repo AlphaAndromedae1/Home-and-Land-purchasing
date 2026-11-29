@@ -221,7 +221,7 @@ struct RegionDetailView: View {
             } header: {
                 Text("Quick searches")
             } footer: {
-                Text("With a Brave Search key (Tools → Listing search) these show listings in the app. Otherwise they open Google.")
+                Text("These open Google in the app's browser. Tap a listing, then tap Save to add it to your watchlist.")
             }
         }
         .navigationTitle(region.name)

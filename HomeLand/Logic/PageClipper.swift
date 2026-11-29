@@ -172,3 +172,16 @@ enum PageClipper {
         return property
     }
 }
+
+/// Decides whether the page on screen can be saved as a listing.
+enum SaveGuard {
+    /// Search results and Google's own pages (including its "unusual traffic" page)
+    /// aren't listings, so saving one would make a junk watchlist entry.
+    static func problem(for url: URL) -> String? {
+        let labels = (url.host ?? "").lowercased().split(separator: ".").map(String.init)
+        if labels.contains("google") {
+            return "That's a Google page. Open a listing first, then tap Save."
+        }
+        return nil
+    }
+}

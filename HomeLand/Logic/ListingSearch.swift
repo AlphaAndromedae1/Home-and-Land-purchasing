@@ -7,6 +7,12 @@ import Foundation
 // API for public listing pages it has indexed, then reads the price, address
 // and other details from each result's title and description.
 
+/// Brave Search listing cards. Off by default, so the app works with no account.
+/// Set to true to bring back the key setup in Tools → Listing search.
+enum BraveSearch {
+    static let isEnabled = false
+}
+
 /// Details read from a search result's title and description.
 struct ListingDetails: Hashable {
     var address: String?
@@ -347,9 +353,31 @@ struct ListingSearchRequest: Hashable, Identifiable {
         target == .taxSales ? .taxSale : ListingParser.saleType(in: terms.joined(separator: " "))
     }
 
-    /// The same search on Google, for when there's no Brave key.
+    /// The same search on Google. Each listing site is limited to the path that
+    /// holds listing pages, so search, map and blog pages don't come back.
     var googleFallbackURL: URL {
-        SearchLinks.google(query, pastMonth: pastMonth)
+        SearchLinks.google(googleQuery, pastMonth: pastMonth)
+    }
+
+    private var googleQuery: String {
+        let siteFilter: String
+        switch target {
+        case .allSites:
+            siteFilter = "(site:realtor.ca/real-estate OR site:housesigma.com OR site:zolo.ca OR site:kijiji.ca)"
+        case .realtor:
+            siteFilter = "site:realtor.ca/real-estate"
+        case .houseSigma:
+            siteFilter = "site:housesigma.com"
+        case .zolo:
+            siteFilter = "site:zolo.ca"
+        case .kijiji:
+            siteFilter = "site:kijiji.ca"
+        case .web, .taxSales:
+            siteFilter = ""
+        }
+        return [siteFilter, SearchLinks.anyOf(effectiveTerms), SearchLinks.anyOf(places)]
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
     }
 }
 

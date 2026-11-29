@@ -56,8 +56,10 @@ final class SearchKeyStore: ObservableObject {
         apiKey = saved.isEmpty ? nil : saved
     }
 
+    /// True only when Brave listing search is switched on and a key is saved.
+    /// Keys saved earlier are kept, but they're ignored while the feature is off.
     var hasKey: Bool {
-        apiKey != nil
+        BraveSearch.isEnabled && apiKey != nil
     }
 
     @discardableResult
